@@ -34,6 +34,7 @@ A lightweight CLI tool to interact with "condensed" JSON project snapshots. Desi
 - **Git** - Virtualized or local Git operations with a high-fidelity interactive TUI (diffing, staging, commits)
 - **Topology** - Analyze project structure and complexity metrics (SLOC, cyclomatic complexity)
 - **UMFS** - Native integration with the Unified Metadata Filename Specification for filename validation and parsing
+- **Wiki** - Bidirectional `.mediawiki` conversion (Markdown/HTML) and structural metadata inspection
 
 ## High Performance
 
@@ -141,7 +142,9 @@ jref works with JSON snapshots following this schema:
   "roadmap_status": "Optional status of the roadmap",
   "fileSummary": "Optional summary of files",
   "userProvidedHeader": "Optional custom header",
-  "sources": "Optional scraped web pages (url, metadata, markdown, html — see jref scrape)"
+  "sources": "Optional scraped web pages (url, metadata, markdown, html, mediawiki — see jref scrape)",
+  "mediawikiMetadata": "Optional map of .mediawiki file paths to extracted structural metadata",
+  "mediawikiConversions": "Optional audit trail of MediaWiki conversions performed on snapshot files"
 }
 ```
 
@@ -256,6 +259,36 @@ package and a Chromium install (or `CHROMIUM_PATH`). jref does not check
 `robots.txt` or a site's terms of use — scrape only pages you are allowed
 to fetch. Snapshots with `sources` need jref >= 1.5.0 to read them: older
 versions silently drop the `sources` key when loading.
+
+### wiki
+
+Bidirectional `.mediawiki` (wikitext) conversion and structural metadata
+inspection across Markdown, HTML, and `jref` snapshots.
+
+```bash
+jref wiki convert <input> --direction <to-markdown|to-html|from-markdown|from-html> [options]
+jref wiki inspect <file-or-dir> [--format <json|text>]
+
+Options:
+  --direction <dir>         Conversion direction (to-markdown|to-html|from-markdown|from-html)
+  --output, -o <path>       Output file or directory (defaults to stdout for single file)
+  --format, -f <json|text>  Output format (default: text)
+  --collision <policy>      Collision policy: error, skip, or overwrite (default: error)
+  --include-metadata        Include extracted headings, links, categories, and templates
+  --include-raw             Include original input string in JSON output
+  --table-class <class>     CSS class for generated wikitext tables (default: wikitable)
+```
+
+```bash
+jref wiki convert docs/guide.mediawiki --direction to-markdown
+jref wiki convert docs/guide.md --direction from-markdown --output docs/guide.mediawiki --collision overwrite
+jref wiki inspect docs/ --format json
+jref pack . --convert-mediawiki to-markdown > snapshot.json
+```
+
+`jref summarize` preserves `.mediawiki` and `.wiki` files as documentation
+without stripping, `jref pack --semantic` excludes them from code-only AST
+chunking, and `jref serve` automatically exposes `wiki` as an MCP tool.
 
 ### bpack
 

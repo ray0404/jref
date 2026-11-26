@@ -30,6 +30,7 @@ jref is optimized for LLM agents working in mobile or Linux environments.
 | `query` | `jref query --path [p]` | Read specific file content |
 | `git` | `jref git [sub]` | Virtual/Local git ops |
 | `umfs` | `jref umfs [action]` | Parse/Validate UMFS filenames |
+| `wiki` | `jref wiki <convert\|inspect> <input>` | Convert/inspect `.mediawiki` files bidirectionally |
 | `get` | `jref get [path]` | Generic JSON/Snapshot read |
 | `set` | `jref set [p] [v]` | Generic JSON/Snapshot write |
 

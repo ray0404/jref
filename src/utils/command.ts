@@ -446,6 +446,7 @@ export async function registerBuiltinCommands(): Promise<void> {
   const { ShellCommand } = await import('../commands/shell.js');
   const { MountCommand } = await import('../commands/mount.js');
   const { UMFSCommand } = await import('../commands/umfs.js');
+  const { WikiCommand } = await import('../commands/wiki.js');
 
   // Load plugins/built-ins that register themselves
   await import('../plugins/openapi.js');
@@ -483,4 +484,5 @@ export async function registerBuiltinCommands(): Promise<void> {
   registry.register(new ShellCommand());
   registry.register(new MountCommand());
   registry.register(new UMFSCommand());
+  registry.register(new WikiCommand());
 }

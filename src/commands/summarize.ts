@@ -52,7 +52,13 @@ export class SummarizeCommand extends Command {
         }
 
         // Skip non-code files for implementation stripping
-        if (path.endsWith('.json') || path.endsWith('.md') || path.endsWith('.txt')) {
+        if (
+          path.endsWith('.json') ||
+          path.endsWith('.md') ||
+          path.endsWith('.txt') ||
+          path.endsWith('.mediawiki') ||
+          path.endsWith('.wiki')
+        ) {
           summarizedFiles[path] = content;
           continue;
         }

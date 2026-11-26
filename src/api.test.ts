@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pack, query, buildGraph, search, extract, flatten, validate, get, startUI } from './index.js';
+import { pack, query, buildGraph, search, extract, flatten, validate, get, startUI, convertMediaWiki, extractMediaWikiMetadata, convertMediaWikiBatch } from './index.js';
 import { PackCommand } from './commands/pack.js';
 import { QueryCommand } from './commands/query.js';
 import { GraphCommand } from './commands/graph.js';
@@ -116,6 +116,12 @@ describe('jref Programmatic API', () => {
     }));
 
     await expect(pack('.')).rejects.toThrow('Failed to pack');
+  });
+
+  it('should export MediaWiki API functions', () => {
+    expect(typeof convertMediaWiki).toBe('function');
+    expect(typeof extractMediaWikiMetadata).toBe('function');
+    expect(typeof convertMediaWikiBatch).toBe('function');
   });
 });
 

@@ -67,7 +67,7 @@ export class ServeCommand extends Command {
       const server = new Server(
         {
           name: 'jref-mcp-server',
-          version: '1.4.0',
+          version: '1.6.0',
         },
         {
           capabilities: {
