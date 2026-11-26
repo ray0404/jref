@@ -211,4 +211,54 @@ describe('PackCommand --scrape', () => {
     expect(res.success).toBe(false);
     expect(vi.mocked(scrapeSources)).not.toHaveBeenCalled();
   });
+
+  it('should reject invalid --convert-mediawiki direction', async () => {
+    const res = await command.execute(
+      ['.', '--convert-mediawiki', 'invalid-dir'],
+      { silent: true, json: true },
+      { stdinIsPipe: false }
+    );
+
+    expect(res.success).toBe(false);
+    expect(res.error).toMatch(/convert-mediawiki/i);
+  });
+
+  it('should convert .mediawiki files and record metadata/conversions when --convert-mediawiki to-markdown is set', async () => {
+    vi.spyOn(repomix, 'pack').mockResolvedValue({
+      processedFiles: [
+        { path: 'docs/guide.mediawiki', content: '= Guide =\n\nHello [[World]].' },
+        { path: 'src/app.ts', content: 'export const x = 1;' }
+      ]
+    } as any);
+
+    const res = await command.execute(
+      ['.', '--convert-mediawiki', 'to-markdown'],
+      { silent: true, json: true },
+      { stdinIsPipe: false }
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.data?.files['docs/guide.mediawiki']).toBe('= Guide =\n\nHello [[World]].');
+    expect(res.data?.files['docs/guide.md']).toContain('# Guide');
+    expect(res.data?.mediawikiMetadata?.['docs/guide.mediawiki']?.title).toBe('Guide');
+    expect(res.data?.mediawikiConversions?.length).toBe(1);
+    expect(res.data?.mediawikiConversions?.[0].direction).toBe('to-markdown');
+  });
+
+  it('should exclude .mediawiki files from --semantic code chunking', async () => {
+    vi.spyOn(repomix, 'pack').mockResolvedValue({
+      processedFiles: [
+        { path: 'docs/notes.mediawiki', content: '= Notes =\nSome text' },
+      ]
+    } as any);
+
+    const res = await command.execute(
+      ['.', '--semantic'],
+      { silent: true, json: true },
+      { stdinIsPipe: false }
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.data?.chunks).toBeUndefined();
+  });
 });

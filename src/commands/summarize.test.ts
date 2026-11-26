@@ -34,4 +34,20 @@ describe('SummarizeCommand', () => {
     expect(content).toContain('export class Calculator');
     expect(content).not.toContain('return a * b;');
   });
+
+  it('should preserve .mediawiki files as documentation without stripping', async () => {
+    const wikiContent = '= Architecture =\n\nThis is a {curly} example and [[Internal Link]].';
+    const snapshotWithWiki: ProjectSnapshot = {
+      directoryStructure: 'docs/arch.mediawiki',
+      files: {
+        'docs/arch.mediawiki': wikiContent,
+      },
+    };
+    const context = { snapshot: snapshotWithWiki, stdinIsPipe: false };
+    const result = await command.execute([], { json: true }, context);
+
+    expect(result.success).toBe(true);
+    const summary = JSON.parse(result.output!);
+    expect(summary.files['docs/arch.mediawiki']).toBe(wikiContent);
+  });
 });

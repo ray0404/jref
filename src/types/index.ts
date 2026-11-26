@@ -60,6 +60,61 @@ export const ScrapedSourceMetadataSchema = z.object({
 export type ScrapedSourceMetadata = z.infer<typeof ScrapedSourceMetadataSchema>;
 
 /**
+ * Structural heading extracted from MediaWiki wikitext.
+ */
+export const MediaWikiHeadingSchema = z.object({
+  level: z.number().int().min(1).max(6),
+  text: z.string(),
+});
+
+/**
+ * Link extracted from MediaWiki wikitext.
+ */
+export const MediaWikiLinkSchema = z.object({
+  target: z.string(),
+  label: z.string().optional(),
+  kind: z.enum(['internal', 'external', 'category', 'file']),
+});
+
+/**
+ * Warning emitted during MediaWiki conversion.
+ */
+export const MediaWikiConversionWarningSchema = z.object({
+  code: z.enum([
+    'UNRESOLVED_TEMPLATE',
+    'UNSUPPORTED_TAG',
+    'COMPLEX_TABLE',
+    'LOSSY_CONSTRUCT',
+    'FALLBACK_CONVERTER',
+  ]),
+  message: z.string(),
+  location: z.string().optional(),
+});
+
+/**
+ * Structural metadata extracted from MediaWiki wikitext.
+ */
+export const MediaWikiMetadataSchema = z.object({
+  title: z.string().nullable(),
+  headings: z.array(MediaWikiHeadingSchema),
+  links: z.array(MediaWikiLinkSchema),
+  categories: z.array(z.string()),
+  templates: z.array(z.string()),
+});
+
+/**
+ * Audit record for a MediaWiki conversion on a snapshot file or source.
+ */
+export const MediaWikiConversionRecordSchema = z.object({
+  direction: z.enum(['to-markdown', 'to-html', 'from-markdown', 'from-html']),
+  sourcePath: z.string().optional(),
+  targetPath: z.string().optional(),
+  contentHash: z.string(),
+  convertedAt: z.string(),
+  warnings: z.array(MediaWikiConversionWarningSchema),
+});
+
+/**
  * Runtime schema for a single scraped web page stored in a snapshot.
  * Content is stored as cleaned Markdown + HTML. The standalone HTML
  * document is NOT stored — it is regenerable from `html` + `metadata`
@@ -79,6 +134,8 @@ export const ScrapedSourceSchema = z.object({
   metadata: ScrapedSourceMetadataSchema.optional(),
   markdown: z.string(),
   html: z.string(),
+  mediawiki: z.string().optional(),
+  mediawikiMetadata: MediaWikiMetadataSchema.optional(),
   rawHtml: z.string().optional(),
   navLinks: z.array(z.string()).optional(),
   internalLinks: z.array(z.string()).optional(),
@@ -100,10 +157,13 @@ export const ProjectSnapshotSchema = z.object({
   encodings: z.record(z.string(), z.enum(['utf8', 'base64'])).optional(),
   instruction: z.string().optional(),
   roadmap: z.string().optional(),
+  roadmap_status: z.string().optional(),
   fileSummary: z.string().optional(),
   userProvidedHeader: z.string().optional(),
   chunks: z.array(z.custom<CodeChunk>()).optional(),
   sources: z.array(ScrapedSourceSchema).optional(),
+  mediawikiMetadata: z.record(z.string(), MediaWikiMetadataSchema).optional(),
+  mediawikiConversions: z.array(MediaWikiConversionRecordSchema).optional(),
 });
 
 /**

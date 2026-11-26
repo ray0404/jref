@@ -21,6 +21,7 @@ import { homedir, tmpdir } from 'os';
 import { createHash } from 'crypto';
 import { execSync } from 'child_process';
 import { scrapeSources } from '../api/scrape.js';
+import { convertMediaWiki, type MediaWikiMetadata } from '../api/mediawiki.js';
 import type { ScrapedSource } from '../types/index.js';
 
 interface PackFlags {
@@ -51,6 +52,7 @@ interface PackFlags {
   scrapeDynamic?: boolean;
   scrapeDelay?: number;
   includeRawHtml?: boolean;
+  convertMediawiki?: 'to-markdown' | 'to-html' | 'from-markdown';
 }
 
 /**
@@ -183,6 +185,10 @@ export class PackCommand extends Command {
       {
         flags: '--include-raw-html',
         description: 'Also store the full raw HTML of scraped pages (roughly doubles snapshot size)'
+      },
+      {
+        flags: '--convert-mediawiki <to-markdown|to-html|from-markdown>',
+        description: 'Convert .mediawiki (or .md) files into sibling representations and extract metadata'
       }
     ],
     examples: [
@@ -319,6 +325,20 @@ export class PackCommand extends Command {
         }
         if (flags.hashes || flags.delta) {
           return this.error('--scrape cannot be combined with --hashes or --delta: those modes produce no snapshot to attach sources to.', options);
+        }
+      }
+
+      // Validate --convert-mediawiki flag up front
+      const validConvertDirections = new Set(['to-markdown', 'to-html', 'from-markdown']);
+      if (flags.convertMediawiki !== undefined) {
+        if (!validConvertDirections.has(flags.convertMediawiki)) {
+          return this.error(
+            `Invalid --convert-mediawiki value "${flags.convertMediawiki}". Must be one of: to-markdown, to-html, from-markdown`,
+            options
+          );
+        }
+        if (flags.outputStyle && flags.outputStyle !== 'json') {
+          return this.error('--convert-mediawiki requires JSON output: omit --output-style.', options);
         }
       }
 
@@ -637,6 +657,44 @@ export class PackCommand extends Command {
         }
       }
 
+      // Optional MediaWiki conversion & metadata extraction
+      const mediawikiMetadata: Record<string, MediaWikiMetadata> = {};
+      const mediawikiConversions: NonNullable<ProjectSnapshot['mediawikiConversions']> = [];
+
+      if (flags.convertMediawiki) {
+        const direction = flags.convertMediawiki;
+        const targetExt = direction === 'to-markdown' ? '.md' : direction === 'to-html' ? '.html' : '.mediawiki';
+        const isTargetSource = (p: string) =>
+          direction === 'from-markdown'
+            ? p.endsWith('.md') || p.endsWith('.markdown')
+            : p.endsWith('.mediawiki') || p.endsWith('.wiki');
+
+        for (const [srcPath, content] of Object.entries({ ...allFiles })) {
+          if (encodings[srcPath] === 'base64' || !isTargetSource(srcPath)) continue;
+          const res = await convertMediaWiki(content, {
+            direction,
+            sourcePath: srcPath,
+            includeMetadata: true,
+          });
+          const destPath = srcPath.replace(/\.[^.]+$/, targetExt);
+          if (!(destPath in allFiles)) {
+            allFiles[destPath] = res.output;
+          }
+          if (res.metadata) {
+            const metaKey = direction === 'from-markdown' ? destPath : srcPath;
+            mediawikiMetadata[metaKey] = res.metadata;
+          }
+          mediawikiConversions.push({
+            direction: res.direction,
+            sourcePath: srcPath,
+            targetPath: destPath,
+            contentHash: res.contentHash,
+            convertedAt: res.convertedAt,
+            warnings: res.warnings,
+          });
+        }
+      }
+
       // Helper to create a snapshot object
       const createSnapshot = (filesMap: Record<string, string>, encodingMap?: Record<string, any>, sourceList?: ScrapedSource[]): ProjectSnapshot => ({
         directoryStructure: generateDirectoryStructure(Object.keys(filesMap)),
@@ -645,7 +703,9 @@ export class PackCommand extends Command {
         instruction,
         fileSummary: flags.summary,
         chunks: allChunks.length > 0 ? allChunks : undefined,
-        sources: sourceList && sourceList.length > 0 ? sourceList : undefined
+        sources: sourceList && sourceList.length > 0 ? sourceList : undefined,
+        mediawikiMetadata: Object.keys(mediawikiMetadata).length > 0 ? mediawikiMetadata : undefined,
+        mediawikiConversions: mediawikiConversions.length > 0 ? mediawikiConversions : undefined,
       });
 
       // Handle Chunking
@@ -819,6 +879,8 @@ export class PackCommand extends Command {
         flags.scrapeDelay = parseFloat(args[++i]);
       } else if (arg === '--include-raw-html') {
         flags.includeRawHtml = true;
+      } else if (arg === '--convert-mediawiki') {
+        flags.convertMediawiki = args[++i] as any;
       } else if (!arg.startsWith('-')) {
         targetDir = arg;
       }
